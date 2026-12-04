@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="ka">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light" />
+  <title>Georgian Shopping Agent</title>
+  <link rel="stylesheet" href="/static/style.css?v=0.7.1" />
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">G</div>
+        <div>
+          <div class="brand-name">GEORGIAN <span>SHOPPING AGENT</span></div>
+          <div class="brand-sub">პირადი AI მყიდველი · კვება · ბიუჯეტი</div>
+        </div>
+      </div>
+      <nav class="site-nav" aria-label="მთავარი ნავიგაცია">
+        <button class="nav-link is-active" type="button" data-view-target="homeView" aria-current="page">მთავარი</button>
+        <button class="nav-link nav-catalog" type="button" data-view-target="shopsView">მაღაზიების კატალოგი <span id="navRetailerCount">21</span></button>
+      </nav>
+      <div class="top-actions">
+        <span class="mode-pill" id="connectionPill"><i></i> DEMO MODE</span>
+        <button class="quiet-btn" id="ordersReload">შეკვეთები <span aria-hidden="true">↗</span></button>
+      </div>
+    </header>
+
+    <section id="homeView" class="view-section is-active" aria-label="მთავარი გვერდი">
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow">შენი ყოველდღიური შოპინგის ასისტენტი</div>
+        <h1>ნაკლები ხარჯი.<br><em>უკეთესი დაგეგმვა.</em></h1>
+        <p>უთხარი რა გჭირდება — აგენტი დაგიგეგმავს მენიუს, მოძებნის პროდუქტებს, შეადარებს მთელ კალათას და გადახდამდე აუცილებლად მოგთხოვს დასტურს.</p>
+        <div class="hero-actions">
+          <button class="primary-btn hero-primary" type="button" data-focus-chat>დაიწყე დაგეგმვა <span aria-hidden="true">↗</span></button>
+          <button class="hero-text-action" type="button" data-view-target="shopsView">მაღაზიების ნახვა <span aria-hidden="true">→</span></button>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="hero-art-orbit orbit-one"></div><div class="hero-art-orbit orbit-two"></div>
+        <div class="hero-art-card card-main"><span class="art-card-icon">✳</span><span>ჭკვიანი კალათა</span><strong>−18%</strong><small>სავარაუდო დაზოგვა</small></div>
+        <div class="hero-art-card card-float"><span class="art-dot"></span><span>ფასები შედარებულია</span><strong>4 მაღაზია</strong></div>
+        <div class="hero-art-leaf">✦</div>
+      </div>
+      <div class="hero-stats">
+        <div><strong>01</strong><span>დაგეგმე</span></div>
+        <div><strong>02</strong><span>შეადარე</span></div>
+        <div><strong>03</strong><span>დაადასტურე</span></div>
+      </div>
+    </section>
+
+    <div class="demo-alert"><span class="alert-icon">!</span><div><strong>სატესტო გარემო</strong><br>მაღაზიების ფასები/მარაგები ხელოვნურად შექმნილი დემო მონაცემებია. ნაგულისხმევი გადახდა სიმულირებულია და რეალური თანხა არ ჩამოიჭრება. ბარათის მონაცემები არ შეიყვანო.</div></div>
+
+
+
+    <main class="workspace">
+      <aside class="sidebar">
+        <section class="panel wallet-panel">
+          <div class="panel-heading"><div><span class="step">00</span><h2>ჩემი საფულე</h2></div><span class="demo-tag">MOCK WALLET</span></div>
+          <div class="wallet-balance"><span>სატესტო ბალანსი</span><strong id="walletBalance">— ₾</strong></div>
+          <div class="wallet-topup">
+            <label>თანხის დამატება (₾)<input id="topupAmount" type="number" min="1" max="1000" step="0.01" value="50"></label>
+            <button class="secondary-btn" id="topupButton" type="button">+ დაამატე</button>
+          </div>
+          <div id="walletNotice" class="microcopy">ბალანსი სიმულირებულია; რეალური თანხა არ ირიცხება.</div>
+          <div id="walletTransactions" class="wallet-transactions"></div>
+        </section>
+        <section class="panel">
+          <div class="panel-heading"><div><span class="step">01</span><h2>ჩემი პროფილი</h2></div><span class="subtle">პერსონალიზაცია</span></div>
+          <p class="panel-intro">შეავსე მხოლოდ ის, რაც მენიუსა და კალათის დაგეგმვას სჭირდება. ექიმისეული შეზღუდვები არასავალდებულოა; დიაგნოზის მითითება საჭირო არ არის.</p>
+          <form id="profileForm" class="form-stack">
+            <div class="field-row">
+              <label>ოჯახის წევრები<input id="household" type="number" min="1" max="12" value="2"></label>
+              <label>კვირის ბიუჯეტი (₾)<input id="weeklyBudget" type="number" min="10" max="5000" value="180"></label>
+            </div>
+            <div class="field-row">
+              <label>ქალაქი<input id="location" value="თბილისი" maxlength="80"></label>
+              <label>უბანი<input id="district" value="საბურთალო" maxlength="60"></label>
+            </div>
+            <label>ქუჩა / გზაჯვარედინი <span class="microcopy">სახლისა და ბინის ნომრის მითითება საჭირო არ არის</span><input id="streetAddress" maxlength="180" placeholder="მაგ. ყაზბეგის გამზირი, საბურთალო"></label>
+            <div class="location-actions">
+              <button class="secondary-btn" id="useMyLocation" type="button">◎ ჩემი ლოკაცია</button>
+              <button class="secondary-btn" id="geocodeAddress" type="button">მისამართის მოძებნა</button>
+            </div>
+            <div id="locationStatus" class="microcopy">ლოკაცია ჯერ მითითებული არ არის.</div>
+            <label class="checkline location-consent"><input id="geocodeConsent" type="checkbox"><span>ვეთანხმები, რომ ქუჩის დასახელება ერთხელ გაეგზავნოს OpenStreetMap Nominatim-ს კოორდინატების მოსაძებნად.</span></label>
+            <label class="checkline location-consent"><input id="nearbyMapConsent" type="checkbox"><span>ვეთანხმები, რომ ახლომდებარე მაღაზიების ძიებისას ჩემი მიახლოებითი კოორდინატები გაეგზავნოს ჩართულ რუკის Places პროვაიდერს (თუ კონფიგურირებულია).</span></label>
+            <button class="secondary-btn full" id="findNearbyStores" type="button">ახლომდებარე მაღაზიების მოძებნა</button>
+            <div id="nearbyStores" class="nearby-store-list"></div>
+            <div class="field-row nearby-product-search"><label>პროდუქტი ახლომახლო<input id="nearbyProductQuery" placeholder="მაგ. რძე, პური"></label><button class="secondary-btn" id="findNearbyProducts" type="button">ფასების ნახვა</button></div>
+            <div id="nearbyProducts" class="nearby-store-list"></div>
+            <div class="map-attribution">მისამართის ძიება: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a></div>
+            <label>კვების ტიპი<select id="diet"><option>ყველაფრისმჭამელი</option><option>ვეგეტარიანული</option><option>ვეგანური</option><option>პესკეტარიანული</option></select></label>
+            <label>აქტივობა<select id="activity"><option>საშუალო</option><option>დაბალი</option><option>მაღალი</option></select></label>
+            <label>ალერგიები / აუტანლობა<input id="allergies" placeholder="მაგ. რძე, თხილი (მძიმით გამოყავი)"></label>
+            <label>რას ერიდები?<input id="avoid" placeholder="მაგ. სოკო, ცხარე საკვები"></label>
+            <label>ექიმის მიერ მითითებული კვებითი შეზღუდვა (არასავალდებულო)<input id="medicalConstraints" maxlength="300" placeholder="მაგ. მარილის შეზღუდვა; დიაგნოზის მითითება საჭირო არ არის"></label>
+            <label>გემოვნება და დამატებითი სურვილები<textarea id="preferences" rows="2" placeholder="მაგ. ქართული კერძები, სწრაფი მომზადება..."></textarea></label>
+            <label>სასურველი დღიური კალორიულობა (კკალ)<input id="calories" type="number" min="800" max="5000" placeholder="არასავალდებულო"></label>
+            <label class="checkline"><input id="profileConsent" type="checkbox"><span>ვეთანხმები ამ პროფილის კვებითი პარამეტრების AI-სთვის გადაცემას მენიუს მოსარგებად.</span></label>
+            <button class="primary-btn full" type="submit">პროფილის შენახვა</button>
+            <p class="microcopy">პროფილის კვებითი პარამეტრები ინახება მხოლოდ სერვერის მეხსიერებაში და გადატვირთვისას იშლება. კალათა და სატესტო საფულე SQLite-ში ინახება ამ ბრაუზერის სესიისთვის.</p>
+          </form>
+        </section>
+
+        <section class="panel policy-panel">
+          <div class="panel-heading"><div><span class="step">02</span><h2>შესყიდვის უფლებები</h2></div><span class="lock-label">🔒 BACKEND POLICY</span></div>
+          <p class="panel-intro">ეს შეზღუდვები სერვერზე მოწმდება და AI-ს მათი შეცვლა არ შეუძლია.</p>
+          <form id="policyForm" class="form-stack">
+            <label>მაქსიმალური კალათა (₾)<input id="maxTotal" type="number" min="5" max="3000" value="120"></label>
+            <div class="field-row">
+              <label>მაქს. რაოდენობა / SKU<input id="maxQty" type="number" min="1" max="30" value="10"></label>
+              <label>მაქს. ერთეულის ფასი (₾)<input id="maxUnitPrice" type="number" min="1" max="1000" value="150"></label>
+            </div>
+            <div class="category-title">დაშვებული კატეგორიები</div>
+            <div class="category-grid" id="categories">
+              <label><input type="checkbox" value="produce" checked> ხილი / ბოსტნეული</label>
+              <label><input type="checkbox" value="dairy" checked> რძის ნაწარმი</label>
+              <label><input type="checkbox" value="meat" checked> ხორცი</label>
+              <label><input type="checkbox" value="grains" checked> ბურღულეული</label>
+              <label><input type="checkbox" value="bakery" checked> პური</label>
+              <label><input type="checkbox" value="legumes" checked> პარკოსნები</label>
+              <label><input type="checkbox" value="pantry" checked> სხვა საკვები</label>
+              <label><input type="checkbox" value="frozen" checked> გაყინული</label>
+            </div>
+            <div class="locked-rules"><div><span>ადამიანის დასტური</span><b>ყოველთვის სავალდებულო</b></div><div><span>ავტომატური შესყიდვა</span><b>გამორთულია</b></div><div><span>აკრძალული კატეგორიები</span><b>მედიკამენტი · ალკოჰოლი · თამბაქო · დანამატები</b></div></div>
+            <button class="secondary-btn full" type="submit">უფლებების შენახვა</button>
+          </form>
+        </section>
+      </aside>
+
+      <section class="main-column">
+        <section class="panel agent-panel">
+          <div class="panel-heading"><div><span class="step">03</span><h2>Shopping Agent</h2></div><span class="agent-status"><i></i><span id="agentMode">აგენტის მზადყოფნა</span></span></div>
+          <p class="panel-intro">შეგიძლია სთხოვო კვირის მენიუ, სუფრის დაგეგმვა ან კონკრეტული პროდუქტების შედარება.</p>
+          <div class="suggestions">
+            <button data-prompt="შემიდგინე 7-დღიანი ეკონომიური მენიუ 2 ადამიანისთვის და შეადარე პროდუქტების მთლიანი კალათა.">კვირის ეკონომიური მენიუ</button>
+            <button data-prompt="მინდა ქართული სუფრა 6 სტუმრისთვის. შემირჩიე კერძები და პროდუქტები ბიუჯეტის გათვალისწინებით.">ქართული სუფრა</button>
+            <button data-prompt="მინდა ვიყიდო ქათმის ფილე, ბრინჯი, პომიდორი და კვერცხი. შემიდარე ფასები.">პროდუქტების შედარება</button>
+          </div>
+          <div class="chat-log" id="chatLog" aria-live="polite">
+            <div class="message assistant"><div class="avatar">G</div><div class="bubble"><strong>გამარჯობა! მე შენი Shopping Agent ვარ.</strong><br>მითხარი რა გინდა მოამზადო ან რა პროდუქტები გჭირდება. შემიძლია მენიუს შედგენა, კალათის ოპტიმიზაცია და მაღაზიების შედარება.</div></div>
+          </div>
+          <form id="chatForm" class="chat-compose">
+            <textarea id="chatInput" rows="2" maxlength="3000" placeholder="მაგ. დამიგეგმე 5 დღის კვება 3 ადამიანისთვის, მაქსიმუმ 120 ლარად..."></textarea>
+            <button class="send-btn" type="submit" aria-label="გაგზავნა">↑</button>
+          </form>
+          <div class="compose-foot"><span>AI არ ახორციელებს გადახდას დამოუკიდებლად.</span><span id="charCount">0 / 3000</span></div>
+        </section>
+
+        <section class="panel results-panel" id="resultsPanel">
+          <div class="panel-heading"><div><span class="step">04</span><h2>შერჩეული პროდუქტები</h2></div><span class="subtle" id="resultCount">ჯერ ცარიელია</span></div>
+          <div id="artifacts"><div class="empty-state"><div class="empty-icon">▧</div><strong>შედეგები აქ გამოჩნდება</strong><span>აგენტს ჯერ მოთხოვნა გაუგზავნე.</span></div></div>
+        </section>
+
+        <section class="panel cart-panel" id="cartPanel">
+          <div class="panel-heading"><div><span class="step">05</span><h2>ჩემი კალათა</h2></div><span class="subtle" id="cartCount">0 პროდუქტი</span></div>
+          <p class="panel-intro">კალათა რედაქტირებადია: შეგიძლია შეცვალო რაოდენობა, დაამატო ან წაშალო პროდუქტები, ან მთლიანად გააუქმო.</p>
+          <div id="cartContent"><div class="empty-state compact"><strong>კალათა ცარიელია</strong><span>დაამატე პროდუქტები ან სთხოვე აგენტს კალათის შედგენა.</span></div></div>
+        </section>
+
+        <section class="panel checkout-panel" id="checkoutPanel">
+          <div class="panel-heading"><div><span class="step">06</span><h2>Checkout & თანხმობა</h2></div><span class="subtle">Human-in-the-loop</span></div>
+          <div id="checkoutContent"><div class="empty-state compact"><div class="empty-icon">✓</div><strong>ჯერ შეკვეთა არ არის მომზადებული</strong><span>შეარჩიე კალათა შედეგებიდან, შემდეგ აქ გადაამოწმებ საბოლოო თანხას.</span></div></div>
+        </section>
+
+        <section class="panel orders-panel" id="ordersPanel">
+          <div class="panel-heading"><div><span class="step">07</span><h2>შეკვეთები და Post-purchase</h2></div><button class="text-btn" id="loadOrders">განახლება ↻</button></div>
+          <div id="ordersContent"><div class="empty-state compact"><strong>შეკვეთების ისტორია ცარიელია</strong><span>Sandbox ტესტის შემდეგ შეკვეთა აქ გამოჩნდება.</span></div></div>
+        </section>
+      </section>
+    </main>
+    </section>
+
+    <section id="shopsView" class="view-section shops-view" aria-label="მაღაზიების კატალოგი" aria-hidden="true">
+      <div class="catalog-hero">
+        <div>
+          <div class="eyebrow">GEORGIAN RETAIL DIRECTORY</div>
+          <h1>მაღაზიები <em>ერთ სივრცეში.</em></h1>
+          <p>მოძებნე საქართველოში მოქმედი ქსელები და მაღაზიები, დაათვალიერე საკონტაქტო არხები და გაიგე, რომელ წყაროსთან არის რეალური მონაცემთა ინტეგრაცია ხელმისაწვდომი.</p>
+        </div>
+        <div class="catalog-hero-badge"><strong id="catalogHeroCount">21</strong><span>რეესტრში<br>ჩანაწერი</span></div>
+      </div>
+          <section class="panel retailer-directory" aria-labelledby="retailerHeading">
+      <div class="panel-heading">
+        <div><span class="step">00</span><h2 id="retailerHeading">საქართველოს მაღაზიების ქსელი</h2></div>
+        <span class="subtle" id="retailerCoverage">რეესტრი იტვირთება...</span>
+      </div>
+      <p class="panel-intro">ქვეყნის მასშტაბით ქსელებისა და სპეციალიზებული მაღაზიების აღმოჩენის რეესტრი. ჩანაწერი არ ნიშნავს, რომ მაღაზიის live ფასები ან მარაგები უკვე ინტეგრირებულია.</p>
+      <div class="retailer-filters">
+        <input id="retailerSearch" placeholder="მოძებნე მაღაზია ან ქსელი..." maxlength="100" aria-label="მაღაზიის ძიება">
+        <select id="retailerCity" aria-label="ქალაქის ფილტრი">
+          <option value="">ყველა / უცნობი ქალაქი</option>
+          <option value="თბილისი">თბილისი</option><option value="ბათუმი">ბათუმი</option>
+          <option value="ქუთაისი">ქუთაისი</option>
+        </select>
+        <select id="retailerCategory" aria-label="კატეგორიის ფილტრი">
+          <option value="">ყველა კატეგორია</option><option value="supermarket">სუპერმარკეტი</option>
+          <option value="convenience">მარკეტი / convenience</option><option value="online_grocery">ონლაინ მარკეტი</option>
+          <option value="produce">ხილი / ბოსტნეული</option><option value="bakery">საცხობი</option>
+          <option value="specialty_food">სპეციალიზებული საკვები</option>
+        </select>
+        <button class="secondary-btn" id="retailerReload" type="button">განახლება ↻</button>
+      </div>
+      <div class="retailer-metrics" id="retailerMetrics"></div>
+      <div class="retailer-grid" id="retailerList"><div class="empty-state compact">მაღაზიების რეესტრი იტვირთება...</div></div>
+      <p class="microcopy retailer-footnote">რეესტრი არ არის საქართველოს ყველა მაღაზიის სრული სია. ფასების/მარაგების live შედარებაში მხოლოდ ავტორიზებული და წარმატებით სინქრონიზებული წყაროები შევა.</p>
+    </section>
+    </section>
+
+    <footer><span>GEORGIAN SHOPPING AGENT · MVP 0.7.1</span><span>Privacy-first · Server-side policy · Sandbox only</span></footer>
+  </div>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="/static/app.js?v=0.7.1" defer></script>
+</body>
+</html>

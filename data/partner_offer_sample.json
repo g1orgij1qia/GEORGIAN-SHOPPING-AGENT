@@ -1,0 +1,16 @@
+[
+  {
+    "retailer_id": "spar_georgia",
+    "branch_id": "DEMO-BRANCH-001",
+    "external_product_id": "DEMO-SKU-001",
+    "barcode": "4800123456789",
+    "product_name": "რძე 1 ლ — DEMO",
+    "brand": "სატესტო ბრენდი",
+    "pack_size": "1 ლ",
+    "unit_price_gel": 4.5,
+    "stock_status": "unknown",
+    "updated_at": "2026-12-03T10:00:00+04:00",
+    "source_kind": "demo",
+    "source_reference": "local-demo-fixture-not-a-retailer-feed"
+  }
+]

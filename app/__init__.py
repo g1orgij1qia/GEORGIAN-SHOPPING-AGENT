@@ -1,0 +1,1 @@
+"""Georgian Shopping Agent MVP."""

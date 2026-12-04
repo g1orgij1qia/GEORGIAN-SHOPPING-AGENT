@@ -1,0 +1,149 @@
+{
+  "directory_as_of": "2026-12-03",
+  "scope_note": "საწყისი discovery რეესტრი აერთიანებს საჯარო წყაროებში აღმოჩენილ ქართულ სასურსათო ქსელებსა და სპეციალიზებულ მაღაზიებს. ეს არ არის სრული ეროვნული რეესტრი; სიის არსებობა არ ნიშნავს, რომ მაღაზია დაკავშირებულია ან ფასები/მარაგები ხელმისაწვდომია.",
+  "discovery_sources": [
+    "https://tarifi.ge/markets",
+    "https://www.faslo.ge/en/business"
+  ],
+  "retailers": [
+    {
+      "id": "spar_georgia", "name": "SPAR Georgia", "aliases": ["SPAR", "სპარი"],
+      "categories": ["supermarket", "convenience", "grocery"], "known_cities": ["თბილისი", "ბათუმი", "ქუთაისი", "nationwide_unknown"],
+      "website": "https://spargeorgia.com/", "api_documentation_url": "https://api.spargeorgia.com/index.html",
+      "public_contact": {"email": "office@spar-georgia.com", "phone": "+995 32 2434545", "url": "https://spargeorgia.com/en/contact"},
+      "integration_status": "api_docs_public_access_unconfirmed", "data_access": "not_granted", "branches_status": "public_branch_directory_not_imported",
+      "notes": "საჯაროდ ჩანს Grocery API-ის დოკუმენტაცია; საჭიროა API-ის ავტორიზაციის პირობებისა და კომერციული/ტექნიკური წვდომის დადასტურება. ოფიციალურ საიტზე გამოქვეყნებულია ფილიალების სია."
+    },
+    {
+      "id": "agrohub", "name": "Agrohub", "aliases": ["აგროჰაბი"],
+      "categories": ["hypermarket", "grocery", "fresh_food", "specialty_food"], "known_cities": ["თბილისი", "ბათუმი", "ქუთაისი"],
+      "website": "https://agrohub.ge/", "api_documentation_url": null,
+      "public_contact": {"email": "info@agrohub.ge", "phone": "+995 32 2440707", "url": "https://agrohub.com.ge/contact-us/"},
+      "integration_status": "discovered_contact_to_approach", "data_access": "not_granted", "branches_status": "public_branch_directory_not_imported",
+      "notes": "საჯარო ონლაინ მაღაზია, ფილიალები და კორპორაციული კონტაქტი აღმოჩენილია; Agrohub-ის პროდუქტების/ფასების პარტნიორული API ან Feed ამ ეტაპზე დადასტურებული არ არის."
+    },
+    {
+      "id": "nikora", "name": "Nikora", "aliases": ["ნიკორა", "Nikora Supermarket"],
+      "categories": ["supermarket", "convenience", "grocery", "meat_products"], "known_cities": ["nationwide_unknown"],
+      "website": "https://nikora.nikoraltd.ge/", "api_documentation_url": null,
+      "public_contact": {"email": "info@nikora.ge", "phone": "+995 591 03 05 94", "url": "https://nikora.nikoraltd.ge/contact"},
+      "integration_status": "discovered_contact_to_approach", "data_access": "not_granted", "branches_status": "not_imported",
+      "notes": "საჯარო საკონტაქტო არხი მოძიებულია; ფასების API/Feed-ის არსებობა არ არის დადასტურებული."
+    },
+    {
+      "id": "goodwill", "name": "Goodwill", "aliases": ["გუდვილი"],
+      "categories": ["supermarket", "hypermarket", "grocery", "fresh_food"], "known_cities": ["თბილისი", "ბათუმი", "nationwide_unknown"],
+      "website": "https://www.goodwill.ge/", "api_documentation_url": null,
+      "public_contact": {"email": "info@goodwill.ge", "phone": "+995 577 300 307", "url": "https://www.goodwill.ge/"},
+      "integration_status": "discovered_contact_to_approach", "data_access": "not_granted", "branches_status": "public_branch_directory_not_imported",
+      "notes": "საჯარო ონლაინ მაღაზია და საკონტაქტო ინფორმაცია ხელმისაწვდომია; პარტნიორული კატალოგის Feed/API დასაზუსტებელია."
+    },
+    {
+      "id": "fresco", "name": "Fresco", "aliases": ["ფრესკო"],
+      "categories": ["supermarket", "grocery", "fresh_food"], "known_cities": ["თბილისი"],
+      "website": "https://www.fresco.ge/", "api_documentation_url": null,
+      "public_contact": {"email": "info@fresco.ge", "phone": "+995 32 2907907", "url": "https://www.fresco.ge/en/contacts"},
+      "integration_status": "discovered_contact_to_approach", "data_access": "not_granted", "branches_status": "public_branch_directory_not_imported",
+      "notes": "ოფიციალური ვებგვერდი აქვეყნებს 10 თბილისის სუპერმარკეტის ინფორმაციას; პარტნიორული ფასი/მარაგის წყარო დასაზუსტებელია."
+    },
+    {
+      "id": "europroduct", "name": "Europroduct", "aliases": ["ევროპროდუქტი", "Euro Product"],
+      "categories": ["supermarket", "grocery", "specialty_food"], "known_cities": ["თბილისი", "ბათუმი", "nationwide_unknown"],
+      "website": "https://europroduct.ge/", "api_documentation_url": null,
+      "public_contact": {"email": "info@europroduct.ge", "phone": "+995 32 2652545", "url": "https://europroduct.ge/contact"},
+      "integration_status": "discovered_contact_to_approach", "data_access": "not_granted", "branches_status": "public_branch_directory_not_imported",
+      "notes": "ოფიციალურ საიტზე ჩანს კატალოგი, ფილიალები და ქსელის საკონტაქტო არხი; API/Feed დასაზუსტებელია."
+    },
+    {
+      "id": "carrefour_georgia", "name": "Carrefour Georgia", "aliases": ["Carrefour", "კარფური"],
+      "categories": ["hypermarket", "supermarket", "grocery"], "known_cities": ["nationwide_unknown"],
+      "website": null, "api_documentation_url": null,
+      "public_contact": null, "integration_status": "discovered_contact_to_approach", "data_access": "not_granted", "branches_status": "not_imported",
+      "notes": "ქსელი აღმოჩენილია ფასების შედარების საჯარო დირექტორიებში; ოფიციალური პარტნიორული საკონტაქტო არხი ამ რეესტრში ჯერ არ დადასტურებულა."
+    },
+    {
+      "id": "two_steps", "name": "2 Nabiji", "aliases": ["2 ნაბიჯი", "ორი ნაბიჯი"],
+      "categories": ["convenience", "grocery"], "known_cities": ["nationwide_unknown"],
+      "website": null, "api_documentation_url": null, "public_contact": null,
+      "integration_status": "directory_lead", "data_access": "not_granted", "branches_status": "not_imported", "notes": "საჭიროა კომპანიის იურიდიული პირის, ოფიციალური დომენისა და მონაცემთა არხის დადასტურება."
+    },
+    {
+      "id": "magniti", "name": "Magniti", "aliases": ["მაგნიტი"],
+      "categories": ["supermarket", "convenience", "grocery"], "known_cities": ["nationwide_unknown"],
+      "website": null, "api_documentation_url": null, "public_contact": null,
+      "integration_status": "directory_lead", "data_access": "not_granted", "branches_status": "not_imported", "notes": "საჭიროა ოფიციალური არხებისა და მონაცემთა წვდომის გადამოწმება."
+    },
+    {
+      "id": "ioli", "name": "Ioli", "aliases": ["იოლი"],
+      "categories": ["supermarket", "grocery"], "known_cities": ["nationwide_unknown"],
+      "website": null, "api_documentation_url": null, "public_contact": null,
+      "integration_status": "directory_lead", "data_access": "not_granted", "branches_status": "not_imported", "notes": "საჭიროა ოფიციალური არხებისა და მონაცემთა წვდომის გადამოწმება."
+    },
+    {
+      "id": "rkoni", "name": "Rkoni Supermarket", "aliases": ["რკონი"],
+      "categories": ["supermarket", "grocery"], "known_cities": ["nationwide_unknown"],
+      "website": null, "api_documentation_url": null, "public_contact": null,
+      "integration_status": "directory_lead", "data_access": "not_granted", "branches_status": "not_imported", "notes": "საჭიროა ოფიციალური არხებისა და მონაცემთა წვდომის გადამოწმება."
+    },
+    {
+      "id": "belmart", "name": "Belmart", "aliases": ["ბელმარტი"],
+      "categories": ["supermarket", "grocery"], "known_cities": ["nationwide_unknown"],
+      "website": null, "api_documentation_url": null, "public_contact": null,
+      "integration_status": "directory_lead", "data_access": "not_granted", "branches_status": "not_imported", "notes": "საჭიროა ოფიციალური არხებისა და მონაცემთა წვდომის გადამოწმება."
+    },
+    {
+      "id": "naturali", "name": "Naturali", "aliases": ["ნატურალი"],
+      "categories": ["grocery", "specialty_food", "fresh_food"], "known_cities": ["nationwide_unknown"],
+      "website": null, "api_documentation_url": null, "public_contact": null,
+      "integration_status": "directory_lead", "data_access": "not_granted", "branches_status": "not_imported", "notes": "საჭიროა ოფიციალური არხებისა და მონაცემთა წვდომის გადამოწმება."
+    },
+    {
+      "id": "wolt_market", "name": "Wolt Market", "aliases": ["ვოლტ მარკეტი"],
+      "categories": ["online_grocery", "grocery"], "known_cities": ["თბილისი", "ბათუმი", "nationwide_unknown"],
+      "website": "https://wolt.com/", "api_documentation_url": null, "public_contact": null,
+      "integration_status": "platform_partnership_required", "data_access": "not_granted", "branches_status": "not_imported", "notes": "პლატფორმის წესები/API/პარტნიორული პროგრამა უნდა შემოწმდეს; არ მოხდეს ავტორიზაციის გვერდების სკრეპინგი."
+    },
+    {
+      "id": "ambari", "name": "Ambari", "aliases": ["ამბარი"],
+      "categories": ["grocery", "specialty_food"], "known_cities": ["nationwide_unknown"],
+      "website": null, "api_documentation_url": null, "public_contact": null,
+      "integration_status": "directory_lead", "data_access": "not_granted", "branches_status": "not_imported", "notes": "საჭიროა ოფიციალური არხებისა და მონაცემთა წვდომის გადამოწმება."
+    },
+    {
+      "id": "green_market", "name": "Green Market", "aliases": ["გრინ მარკეტი"],
+      "categories": ["produce", "grocery", "fresh_food"], "known_cities": ["nationwide_unknown"],
+      "website": null, "api_documentation_url": null, "public_contact": null,
+      "integration_status": "directory_lead", "data_access": "not_granted", "branches_status": "not_imported", "notes": "საჭიროა ინდივიდუალური გამყიდველების/ფილიალების დადგენა და Feed-ის შეთავაზება."
+    },
+    {
+      "id": "fishpoint", "name": "FishPoint Shop", "aliases": ["FishPoint"],
+      "categories": ["fishmonger", "specialty_food"], "known_cities": ["nationwide_unknown"],
+      "website": null, "api_documentation_url": null, "public_contact": null,
+      "integration_status": "directory_lead", "data_access": "not_granted", "branches_status": "not_imported", "notes": "საჭიროა ინდივიდუალური გამყიდველის მონაცემთა არხისა და ფილიალის დადასტურება."
+    },
+    {
+      "id": "fish_market", "name": "Fish Market", "aliases": ["თევზის ბაზარი"],
+      "categories": ["fishmonger", "specialty_food"], "known_cities": ["nationwide_unknown"],
+      "website": null, "api_documentation_url": null, "public_contact": null,
+      "integration_status": "directory_lead", "data_access": "not_granted", "branches_status": "not_imported", "notes": "საჭიროა ინდივიდუალური გამყიდველის მონაცემთა არხისა და ფილიალის დადასტურება."
+    },
+    {
+      "id": "sasmuri", "name": "Sasmuri", "aliases": ["სასმური"],
+      "categories": ["bakery", "specialty_food"], "known_cities": ["nationwide_unknown"],
+      "website": null, "api_documentation_url": null, "public_contact": null,
+      "integration_status": "directory_lead", "data_access": "not_granted", "branches_status": "not_imported", "notes": "საჭიროა ინდივიდუალური გამყიდველის მონაცემთა არხისა და ფილიალის დადასტურება."
+    },
+    {
+      "id": "bite_bakery", "name": "Bite Bakery", "aliases": ["Bite"],
+      "categories": ["bakery", "specialty_food"], "known_cities": ["nationwide_unknown"],
+      "website": null, "api_documentation_url": null, "public_contact": null,
+      "integration_status": "directory_lead", "data_access": "not_granted", "branches_status": "not_imported", "notes": "საჭიროა ინდივიდუალური გამყიდველის მონაცემთა არხისა და ფილიალის დადასტურება."
+    },
+    {
+      "id": "frutika", "name": "Frutika", "aliases": ["ფრუტიკა"],
+      "categories": ["produce", "fresh_food"], "known_cities": ["nationwide_unknown"],
+      "website": null, "api_documentation_url": null, "public_contact": null,
+      "integration_status": "directory_lead", "data_access": "not_granted", "branches_status": "not_imported", "notes": "საჭიროა ინდივიდუალური გამყიდველის მონაცემთა არხისა და ფილიალის დადასტურება."
+    }
+  ]
+}
