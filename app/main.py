@@ -49,7 +49,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="Georgian Shopping Agent",
     description="Georgian-language shopping and meal planning agent with policy-gated checkout sandbox.",
-    version="0.7.1",
+    version="0.8.1",
     lifespan=lifespan,
 )
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
@@ -318,6 +318,8 @@ async def update_cart(payload: CartUpdateRequest, request: Request):
         seen.add(line.canonical_id)
         row = {"canonical_id": line.canonical_id, "quantity": line.quantity}
         if line.store_id:
+            if line.store_id not in product["offers"]:
+                raise HTTPException(status_code=422, detail=f"{product['name']}: არჩეულ მაღაზიაში ეს პროდუქტი შეთავაზებული არ არის")
             row["store_id"] = line.store_id
         clean_items.append(row)
     if clean_items:
@@ -442,6 +444,23 @@ async def get_nearby_products(query: str = Query(min_length=1, max_length=100), 
         "radius_km": radius_km, "data_quality": "synthetic_demo",
         "notice": "ფასები და ფილიალების წერტილები დემოა და არა live შეთავაზებები.",
     }
+
+
+@app.post("/api/cart/quote")
+async def quote_selected_cart(payload: CheckoutPreviewRequest, request: Request):
+    """Re-optimize only the selected cart lines, including their own delivery fees."""
+    state = _session(request)
+    requested = [item.model_dump() for item in payload.items]
+    if payload.store_id:
+        for item in requested:
+            item["store_id"] = payload.store_id
+    basket = optimize_basket(requested)
+    if len(basket["items"]) != len(requested):
+        raise HTTPException(status_code=422, detail="მონიშნული პროდუქტებიდან ერთი ან მეტი ვერ მოიძებნა ან შეთავაზება მიუწვდომელია")
+    violations = evaluate_cart(basket["items"], basket["total_gel"], state["policy"])
+    if violations:
+        raise HTTPException(status_code=422, detail={"message": "მონიშნული კალათა აღემატება შესყიდვის უფლებამოსილებას", "violations": violations})
+    return {"basket": basket, "data_quality": "synthetic_demo", "selection_count": len(requested)}
 
 
 @app.post("/api/checkout/preview")
@@ -638,12 +657,32 @@ async def pay_checkout(payload: PayRequest, request: Request):
         "payment_provider": payment["provider"], "payment_id": payment["payment_id"], "payment_status": payment["status"],
         "total_gel": checkout["total_gel"],
     }, order_id=order_id)
+
+    # Remove only the purchased lines after a confirmed successful payment.
+    # Unselected draft-cart items must remain available to the customer.
+    session_hash = _session_hash(request)
+    if payment["status"] == "SIMULATED_SUCCESS":
+        purchased_ids = {item["canonical_id"] for item in checkout["items"]}
+        remaining_cart = [item for item in db.get_cart(settings.database_path, session_hash)
+                          if item["canonical_id"] not in purchased_ids]
+        db.set_cart(settings.database_path, session_hash, remaining_cart)
+        _invalidate_checkouts(session_hash, "another_order_completed")
+        db.audit(settings.database_path, "purchased_cart_lines_removed", session_hash, {
+            "purchased_line_count": len(purchased_ids), "remaining_line_count": len(remaining_cart),
+        }, order_id=order_id)
+    else:
+        remaining_cart = db.get_cart(settings.database_path, session_hash)
+    remaining_basket = optimize_basket(remaining_cart) if remaining_cart else {
+        "items": [], "stores": [], "subtotal_gel": 0, "delivery_fee_gel": 0, "total_gel": 0,
+    }
     return {
         "ok": True,
         "order_id": order_id,
         "status": checkout["status"],
         "payment": payment,
         "wallet": wallet_after,
+        "cart_items": remaining_cart,
+        "cart_basket": remaining_basket,
         "message": payment["message"],
     }
 

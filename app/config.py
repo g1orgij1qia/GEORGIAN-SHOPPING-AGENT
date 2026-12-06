@@ -30,9 +30,9 @@ class Settings:
     tbc_client_id: str | None = os.getenv("TBC_CLIENT_ID")
     tbc_client_secret: str | None = os.getenv("TBC_CLIENT_SECRET")
     geocoder_url: str = os.getenv("GEOCODER_URL", "https://nominatim.openstreetmap.org/search")
-    geocoder_user_agent: str = os.getenv("GEOCODER_USER_AGENT", "GeorgianShoppingAgent/0.7.1 (replace-with-contact-email)")
+    geocoder_user_agent: str = os.getenv("GEOCODER_USER_AGENT", "GeorgianShoppingAgent/0.8.1 (replace-with-contact-email)")
     overpass_url: str | None = os.getenv("OVERPASS_URL") or None
-    overpass_user_agent: str = os.getenv("OVERPASS_USER_AGENT", os.getenv("GEOCODER_USER_AGENT", "GeorgianShoppingAgent/0.7.1 (replace-with-contact-email)"))
+    overpass_user_agent: str = os.getenv("OVERPASS_USER_AGENT", os.getenv("GEOCODER_USER_AGENT", "GeorgianShoppingAgent/0.8.1 (replace-with-contact-email)"))
     database_path: Path = Path(os.getenv("DATABASE_PATH", str(DATA_DIR / "agent.sqlite3")))
     session_cookie_secure: bool = _bool("SESSION_COOKIE_SECURE", os.getenv("APP_ENV", "development").lower() == "production")
     max_chat_chars: int = int(os.getenv("MAX_CHAT_CHARS", "3000"))
