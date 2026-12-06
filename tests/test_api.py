@@ -389,3 +389,189 @@ def test_unexpected_agent_exception_uses_local_supra_fallback_not_generic_502(cl
     assert "6 სტუმრისთვის" in payload["answer"]
     assert "ლოკალური დამგეგმავით" in payload["answer"]
 
+
+
+def test_partial_checkout_removes_only_purchased_cart_lines(client):
+    saved = put(client, "/api/cart", {"items": [
+        {"canonical_id": "milk", "quantity": 2},
+        {"canonical_id": "bread", "quantity": 1},
+        {"canonical_id": "banana", "quantity": 1},
+    ]})
+    assert saved.status_code == 200
+
+    # Simulate selecting only bread and banana in the cart UI.
+    preview = post(client, "/api/checkout/preview", {"items": [
+        {"canonical_id": "bread", "quantity": 1},
+        {"canonical_id": "banana", "quantity": 1},
+    ]})
+    assert preview.status_code == 200
+    approved = post(client, "/api/checkout/approve", {
+        "checkout_id": preview.json()["checkout_id"], "confirmed": True,
+    })
+    assert approved.status_code == 200
+    paid = post(client, "/api/checkout/pay", {
+        "checkout_id": preview.json()["checkout_id"],
+        "approval_token": approved.json()["approval_token"],
+    })
+    assert paid.status_code == 200
+    assert paid.json()["status"] == "payment_simulated"
+    assert [item["canonical_id"] for item in paid.json()["cart_items"]] == ["milk"]
+    assert [item["canonical_id"] for item in client.get("/api/cart").json()["items"]] == ["milk"]
+
+    preview = post(client, "/api/checkout/preview", {"items": [
+        {"canonical_id": "bread", "quantity": 1},
+        {"canonical_id": "banana", "quantity": 1},
+    ]})
+    assert preview.status_code == 200
+    approved = post(client, "/api/checkout/approve", {
+        "checkout_id": preview.json()["checkout_id"], "confirmed": True,
+    })
+    assert approved.status_code == 200
+    paid = post(client, "/api/checkout/pay", {
+        "checkout_id": preview.json()["checkout_id"],
+        "approval_token": approved.json()["approval_token"],
+    })
+    assert paid.status_code == 200
+    assert paid.json()["status"] == "payment_simulated"
+    assert [item["canonical_id"] for item in paid.json()["cart_items"]] == ["milk"]
+    assert [item["canonical_id"] for item in client.get("/api/cart").json()["items"]] == ["milk"]
+
+
+def test_selected_cart_quote_reoptimizes_only_selected_lines(client):
+    saved = put(client, "/api/cart", {"items": [
+        {"canonical_id": "milk", "quantity": 1},
+        {"canonical_id": "bread", "quantity": 2},
+        {"canonical_id": "chicken", "quantity": 1},
+    ]})
+    assert saved.status_code == 200
+    quote = post(client, "/api/cart/quote", {"items": [
+        {"canonical_id": "bread", "quantity": 2},
+    ]})
+    assert quote.status_code == 200
+    basket = quote.json()["basket"]
+    assert [item["canonical_id"] for item in basket["items"]] == ["bread"]
+    assert basket["total_gel"] == basket["subtotal_gel"] + basket["delivery_fee_gel"]
+    # Quoting a selection is read-only; the unselected products stay in the draft cart.
+    assert {item["canonical_id"] for item in client.get("/api/cart").json()["items"]} == {"milk", "bread", "chicken"}
+
+
+def test_demo_catalog_exposes_store_offers_but_marks_them_synthetic(client):
+    response = client.get("/api/demo/catalog")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["data_quality"] == "synthetic_demo"
+    assert len(payload["products"]) >= 20
+    assert len(payload["stores"]) >= 4
+    assert all(len(product["offers"]) >= 2 for product in payload["products"])
+
+
+def test_insufficient_wallet_blocks_payment_without_losing_cart_and_can_retry(client):
+    policy = client.get("/api/policy").json()
+    policy.update({"max_cart_total": 300, "max_item_quantity": 10, "max_unit_price": 150})
+    assert put(client, "/api/policy", policy).status_code == 200
+    saved = put(client, "/api/cart", {"items": [
+        {"canonical_id": "chicken", "quantity": 7},
+        {"canonical_id": "bread", "quantity": 1},
+    ]})
+    assert saved.status_code == 200
+    preview = post(client, "/api/checkout/preview", {"items": [{"canonical_id": "chicken", "quantity": 7}]})
+    assert preview.status_code == 200
+    approved = post(client, "/api/checkout/approve", {"checkout_id": preview.json()["checkout_id"], "confirmed": True})
+    assert approved.status_code == 200
+
+    failed = post(client, "/api/checkout/pay", {
+        "checkout_id": preview.json()["checkout_id"], "approval_token": approved.json()["approval_token"],
+    })
+    assert failed.status_code == 402
+    assert {item["canonical_id"] for item in client.get("/api/cart").json()["items"]} == {"chicken", "bread"}
+    assert client.get("/api/wallet").json()["balance_gel"] == 100.0
+
+    topped = post(client, "/api/wallet/topup", {"amount_gel": 100, "confirmed": True})
+    assert topped.status_code == 200
+    retried = post(client, "/api/checkout/pay", {
+        "checkout_id": preview.json()["checkout_id"], "approval_token": approved.json()["approval_token"],
+    })
+    assert retried.status_code == 200
+    remaining = client.get("/api/cart").json()["items"]
+    assert [item["canonical_id"] for item in remaining] == ["bread"]
+
+
+def test_cart_line_can_prefer_a_store_and_quote_preserves_that_choice(client):
+    saved = put(client, "/api/cart", {"items": [
+        {"canonical_id": "milk", "quantity": 2, "store_id": "carrefour_demo"},
+        {"canonical_id": "bread", "quantity": 1},
+    ]})
+    assert saved.status_code == 200
+    milk_line = next(item for item in saved.json()["basket"]["items"] if item["canonical_id"] == "milk")
+    assert milk_line["store_id"] == "carrefour_demo"
+
+    quote = post(client, "/api/cart/quote", {"items": [
+        {"canonical_id": "milk", "quantity": 2, "store_id": "carrefour_demo"},
+    ]})
+    assert quote.status_code == 200
+    chosen = quote.json()["basket"]["items"]
+    assert len(chosen) == 1
+    assert chosen[0]["store_id"] == "carrefour_demo"
+    # Read-only quote must not modify the other unselected line.
+    assert {x["canonical_id"] for x in client.get("/api/cart").json()["items"]} == {"milk", "bread"}
+
+
+def test_cart_rejects_store_that_does_not_offer_product(client):
+    saved = put(client, "/api/cart", {"items": [
+        {"canonical_id": "milk", "quantity": 1, "store_id": "carrefour_demo"},
+    ]})
+    assert saved.status_code == 200
+    rejected = put(client, "/api/cart", {"items": [
+        {"canonical_id": "milk", "quantity": 1, "store_id": "unknown_store"},
+    ]})
+    assert rejected.status_code == 422
+    current = client.get("/api/cart").json()["items"]
+    assert current == [{"canonical_id": "milk", "quantity": 1, "store_id": "carrefour_demo"}]
+
+
+def test_supra_demo_full_flow_includes_selected_checkout_failure_recovery_and_status(client, monkeypatch):
+    # Force the deterministic local planner so this test never depends on live LLM credentials.
+    async def unavailable_agent(*args, **kwargs):
+        raise RuntimeError("demo forced fallback")
+
+    monkeypatch.setattr(main, "agent_chat", unavailable_agent)
+    planned = post(client, "/api/chat", {
+        "message": "მინდა ქართული სუფრა 6 სტუმრისთვის, ბიუჯეტი 120 ლარი"
+    })
+    assert planned.status_code == 200
+    plan = planned.json()["artifacts"][0]["data"]
+    assert plan["guest_count"] == 6
+    assert len(plan["shopping_list"]) >= 12
+
+    # Keep one unselected item in the cart to demonstrate partial checkout.
+    selected_items = plan["shopping_list"]
+    cart_items = selected_items + [{"canonical_id": "oats", "quantity": 1}]
+    cart = put(client, "/api/cart", {"items": cart_items})
+    assert cart.status_code == 200
+
+    quote = post(client, "/api/cart/quote", {"items": selected_items})
+    assert quote.status_code == 200
+    assert quote.json()["basket"]["total_gel"] == pytest.approx(114.10)
+
+    preview = post(client, "/api/checkout/preview", {"items": selected_items})
+    assert preview.status_code == 200
+    assert preview.json()["total_gel"] == pytest.approx(114.10)
+    approval = post(client, "/api/checkout/approve", {
+        "checkout_id": preview.json()["checkout_id"], "confirmed": True,
+    })
+    assert approval.status_code == 200
+
+    payment_payload = {
+        "checkout_id": preview.json()["checkout_id"],
+        "approval_token": approval.json()["approval_token"],
+    }
+    blocked = post(client, "/api/checkout/pay", payment_payload)
+    assert blocked.status_code == 402
+    assert len(client.get("/api/cart").json()["items"]) == len(cart_items)
+
+    topup = post(client, "/api/wallet/topup", {"amount_gel": 25, "confirmed": True})
+    assert topup.status_code == 200
+    paid = post(client, "/api/checkout/pay", payment_payload)
+    assert paid.status_code == 200
+    assert paid.json()["status"] == "payment_simulated"
+    assert [row["canonical_id"] for row in paid.json()["cart_items"]] == ["oats"]
