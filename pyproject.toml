@@ -1,6 +1,6 @@
 [project]
 name = "georgian-shopping-agent"
-version = "0.7.1"
+version = "0.8.1"
 description = "Georgian-language agentic shopping and meal planning MVP"
 requires-python = ">=3.11"
 
