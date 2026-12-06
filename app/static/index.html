@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="light" />
   <title>Georgian Shopping Agent</title>
-  <link rel="stylesheet" href="/static/style.css?v=0.7.1" />
+  <link rel="stylesheet" href="/static/style.css?v=0.8.1" />
 </head>
 <body>
   <div class="shell">
@@ -23,6 +23,7 @@
       </nav>
       <div class="top-actions">
         <span class="mode-pill" id="connectionPill"><i></i> DEMO MODE</span>
+        <button class="header-cart-btn" id="headerCartButton" type="button" aria-label="კალათის გახსნა">კალათა <span id="headerCartCount">0</span></button>
         <button class="quiet-btn" id="ordersReload">შეკვეთები <span aria-hidden="true">↗</span></button>
       </div>
     </header>
@@ -183,7 +184,24 @@
         </div>
         <div class="catalog-hero-badge"><strong id="catalogHeroCount">21</strong><span>რეესტრში<br>ჩანაწერი</span></div>
       </div>
-          <section class="panel retailer-directory" aria-labelledby="retailerHeading">
+      <div class="catalog-switch" role="tablist" aria-label="კატალოგის ტიპი">
+        <button class="catalog-tab is-active" type="button" role="tab" aria-selected="true" data-catalog-pane="productsPane">პროდუქტები <span id="catalogProductCount">—</span></button>
+        <button class="catalog-tab" type="button" role="tab" aria-selected="false" data-catalog-pane="retailersPane">მაღაზიები <span id="catalogStoreCount">21</span></button>
+      </div>
+      <section class="panel product-catalog-panel" id="productsPane" aria-labelledby="productCatalogHeading">
+        <div class="panel-heading"><div><span class="step">01</span><h2 id="productCatalogHeading">პროდუქტების კატალოგი</h2></div><span class="subtle" id="productCatalogMeta">სატესტო შეთავაზებები</span></div>
+        <p class="panel-intro">მოძებნე პროდუქტი, გაფილტრე კატეგორიით, შეადარე მაღაზიების სატესტო ფასები და დაამატე სასურველი რაოდენობა კალათაში.</p>
+        <div class="product-catalog-toolbar">
+          <label class="catalog-search"><span>პროდუქტის ძიება</span><input id="productCatalogSearch" type="search" maxlength="100" placeholder="მაგ. რძე, პური, ყველი..."></label>
+          <label><span>კატეგორია</span><select id="productCategoryFilter"><option value="">ყველა კატეგორია</option><option value="produce">ხილი და ბოსტნეული</option><option value="dairy">რძის ნაწარმი</option><option value="meat">ხორცი</option><option value="grains">ბურღულეული</option><option value="bakery">საცხობი</option><option value="legumes">პარკოსნები</option><option value="pantry">სხვა საკვები</option><option value="frozen">გაყინული</option></select></label>
+          <label><span>დალაგება</span><select id="productSort"><option value="recommended">რეკომენდებული</option><option value="price_asc">ფასი: ზრდადობით</option><option value="price_desc">ფასი: კლებადობით</option><option value="name">სახელით</option></select></label>
+          <button class="catalog-filter-reset" id="clearProductFilters" type="button">გასუფთავება</button>
+        </div>
+        <div class="catalog-result-bar"><span id="productCatalogResults">იტვირთება...</span><button class="wishlist-filter-btn" id="showWishlistOnly" type="button" aria-pressed="false">♡ რჩეულები <span id="wishlistCount">0</span></button></div>
+        <div id="productCatalogGrid" class="store-product-grid"><div class="empty-state compact">კატალოგი იტვირთება...</div></div>
+        <div class="catalog-data-note"><span>ⓘ</span> პროდუქტის სახელები, ფასები და შეთავაზებები სინთეზური DEMO მონაცემებია; ისინი რეალური მაღაზიის ფასს ან მარაგს არ ადასტურებს.</div>
+      </section>
+      <section class="panel retailer-directory" id="retailersPane" aria-labelledby="retailerHeading" hidden>
       <div class="panel-heading">
         <div><span class="step">00</span><h2 id="retailerHeading">საქართველოს მაღაზიების ქსელი</h2></div>
         <span class="subtle" id="retailerCoverage">რეესტრი იტვირთება...</span>
@@ -210,9 +228,9 @@
     </section>
     </section>
 
-    <footer><span>GEORGIAN SHOPPING AGENT · MVP 0.7.1</span><span>Privacy-first · Server-side policy · Sandbox only</span></footer>
+    <footer><span>GEORGIAN SHOPPING AGENT · DEMO BUILD 0.8.1</span><span>Privacy-first · Server-side policy · Sandbox only</span></footer>
   </div>
   <div id="toast" class="toast" role="status"></div>
-  <script src="/static/app.js?v=0.7.1" defer></script>
+  <script src="/static/app.js?v=0.8.1" defer></script>
 </body>
 </html>

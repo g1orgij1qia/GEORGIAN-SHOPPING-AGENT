@@ -4,10 +4,29 @@ let draftItems = [];
 let draftBasket = null;
 let walletState = null;
 let productNames = {};
+let selectedCartIds = new Set();
+let selectedBasketQuote = null;
+let selectedQuoteSignature = "";
+let selectedQuotePending = "";
+let selectedQuoteFailedSignature = "";
+let selectedQuoteSequence = 0;
+let savedForLaterIds = new Set(readSavedIds());
+let productCatalog = [];
+let productStores = {};
+let showWishlistOnly = false;
 let currentCoordinates = { latitude: null, longitude: null, location_source: null };
 let busy = false;
 
 const $ = (id) => document.getElementById(id);
+
+function readSavedIds() {
+  try { return JSON.parse(localStorage.getItem("gsaSavedProducts") || "[]").filter((id) => typeof id === "string"); }
+  catch (_) { return []; }
+}
+function persistSavedIds() {
+  try { localStorage.setItem("gsaSavedProducts", JSON.stringify([...savedForLaterIds])); }
+  catch (_) { toast("რჩეულების შენახვა ამ ბრაუზერში ვერ მოხერხდა.", true); }
+}
 
 function node(tag, className, text) {
   const el = document.createElement(tag);
@@ -129,10 +148,45 @@ function renderBasket(basket, title = "ოპტიმიზებული კ�
     wrap.append(node("div", "microcopy", `ერთ მაღაზიაში შეძენის იაფი ალტერნატივა: ${alt.store} — ${Number(alt.total_gel).toFixed(2)} ₾ მიწოდების ჩათვლით.`));
   }
   const action = node("div", "basket-action");
-  const button = node("button", "primary-btn", "ამ კალათის Checkout →");
-  button.addEventListener("click", () => startCheckout(basket.items));
-  action.append(button); wrap.append(action);
+  const addToDraft = node("button", "primary-btn", "კალათაში დამატება →");
+  addToDraft.type = "button";
+  addToDraft.addEventListener("click", () => addBasketToCart(basket.items));
+  const viewCart = node("button", "secondary-btn", "კალათის ნახვა");
+  viewCart.type = "button";
+  viewCart.addEventListener("click", () => {
+    activateView("homeView");
+    $("cartPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  action.append(addToDraft, viewCart); wrap.append(action);
   return wrap;
+}
+
+async function addBasketToCart(items) {
+  if (!Array.isArray(items) || !items.length) { toast("დასამატებელი პროდუქტები არ არის.", true); return; }
+  const merged = new Map(draftItems.map((item) => [item.canonical_id, { ...item }]));
+  for (const line of items) {
+    const current = merged.get(line.canonical_id);
+    const quantity = Number(line.quantity || 1);
+    if (current) {
+      current.quantity = Math.min(30, Number(current.quantity || 0) + quantity);
+      if (line.store_id) current.store_id = line.store_id;
+    } else {
+      merged.set(line.canonical_id, {
+        canonical_id: line.canonical_id,
+        quantity: Math.min(30, quantity),
+        ...(line.store_id ? { store_id: line.store_id } : {}),
+      });
+    }
+  }
+  draftItems = [...merged.values()];
+  selectedCartIds = new Set(items.map((line) => line.canonical_id));
+  try {
+    await saveCart();
+    $("cartPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+    toast(`${items.length} პროდუქტი დაემატა რედაქტირებად კალათას.`);
+  } catch (error) {
+    toast(error.message, true);
+  }
 }
 
 function renderMealPlan(data) {
@@ -199,46 +253,229 @@ function renderArtifacts(artifacts) {
   $("resultCount").textContent = `${count} შედეგი`;
 }
 
+function selectedCartSignature() {
+  return JSON.stringify(draftItems.filter((item) => selectedCartIds.has(item.canonical_id))
+    .map((item) => [item.canonical_id, Number(item.quantity), item.store_id || null])
+    .sort((a, b) => a[0].localeCompare(b[0])));
+}
+
+function selectedBasketSummary() {
+  const signature = selectedCartSignature();
+  const basket = selectedQuoteSignature === signature && selectedBasketQuote ? selectedBasketQuote : draftBasket;
+  const selected = (basket?.items || []).filter((item) => selectedCartIds.has(item.canonical_id));
+  const subtotal = selected.reduce((sum, item) => sum + Number(item.line_total_gel || 0), 0);
+  const storeIds = new Set(selected.map((item) => item.store_id));
+  const delivery = (basket?.stores || []).filter((store) => storeIds.has(store.store_id))
+    .reduce((sum, store) => sum + Number(store.delivery_fee || 0), 0);
+  return { items: selected, subtotal, delivery, total: subtotal + delivery, exact: selectedQuoteSignature === signature && !!selectedBasketQuote };
+}
+
+async function refreshSelectedBasketQuote() {
+  const selected = draftItems.filter((item) => selectedCartIds.has(item.canonical_id));
+  if (!selected.length) { selectedBasketQuote = null; selectedQuoteSignature = selectedCartSignature(); selectedQuotePending = ""; return; }
+  const signature = selectedCartSignature();
+  if (selectedQuoteSignature === signature || selectedQuotePending === signature) return;
+  const sequence = ++selectedQuoteSequence;
+  selectedQuotePending = signature;
+  selectedQuoteFailedSignature = "";
+  try {
+    const result = await api("/api/cart/quote", { method: "POST", body: JSON.stringify({ items: selected.map((item) => ({ canonical_id: item.canonical_id, quantity: Number(item.quantity), ...(item.store_id ? { store_id: item.store_id } : {}) })) }) });
+    if (sequence !== selectedQuoteSequence || selectedCartSignature() !== signature) return;
+    selectedBasketQuote = result.basket;
+    selectedQuoteSignature = signature;
+    renderDraftBasket();
+  } catch (error) {
+    if (sequence === selectedQuoteSequence && selectedCartSignature() === signature) {
+      selectedQuoteSignature = signature;
+      selectedBasketQuote = null;
+      selectedQuoteFailedSignature = signature;
+      const note = $("cartQuoteNotice");
+      if (note) note.textContent = `მონიშნული კალათის ცალკე შეფასება ვერ მივიღეთ; Checkout-ზე სერვერი ფასს თავიდან გადაამოწმებს. მიზეზი: ${error.message}`;
+      renderDraftBasket();
+    }
+  } finally {
+    if (selectedQuotePending === signature) selectedQuotePending = "";
+  }
+}
+
+function updateCartBadges() {
+  const count = draftItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+  if ($("headerCartCount")) $("headerCartCount").textContent = String(count);
+  if ($("cartCount")) $("cartCount").textContent = `${draftItems.length} პროდუქტი · ${count} ერთეული`;
+}
+
+function renderSavedForLater(target) {
+  const saved = [...savedForLaterIds].filter((id) => !draftItems.some((item) => item.canonical_id === id));
+  if (!saved.length) return;
+  const section = node("section", "saved-later-section");
+  const head = node("div", "saved-later-head");
+  head.append(node("strong", "", `შენახული პროდუქტები (${saved.length})`));
+  head.append(node("span", "subtle", "შენახულია ამ ბრაუზერში"));
+  section.append(head);
+  saved.forEach((id) => {
+    const product = productCatalog.find((item) => item.canonical_id === id);
+    const name = product?.name || productNames[id] || id;
+    const row = node("div", "saved-later-row");
+    row.append(node("span", "", name));
+    const actions = node("div", "saved-later-actions");
+    const restore = node("button", "mini-btn", "კალათაში დაბრუნება");
+    restore.addEventListener("click", async () => {
+      savedForLaterIds.delete(id); persistSavedIds();
+      await addToCart(id, 1, name);
+      renderDraftBasket();
+    });
+    const remove = node("button", "remove-btn", "წაშლა");
+    remove.addEventListener("click", () => { savedForLaterIds.delete(id); persistSavedIds(); renderDraftBasket(); renderProductCatalog(); });
+    actions.append(restore, remove); row.append(actions); section.append(row);
+  });
+  target.append(section);
+}
+
+function categoryEmoji(category) {
+  return ({ produce: "🥬", dairy: "🥛", meat: "🥩", grains: "🌾", bakery: "🥖", legumes: "🫘", frozen: "🧊", pantry: "🫙" })[category] || "🛒";
+}
+
 function renderDraftBasket() {
   const target = $("cartContent");
   if (!target) return;
   target.replaceChildren();
-  $("cartCount").textContent = `${draftItems.length} პროდუქტი`;
+  updateCartBadges();
+  selectedCartIds = new Set([...selectedCartIds].filter((id) => draftItems.some((item) => item.canonical_id === id)));
   if (!draftItems.length) {
-    draftBasket = null;
-    target.append(node("div", "empty-state compact", "კალათა ცარიელია. დაამატე პროდუქტები ან სთხოვე აგენტს მისი შედგენა."));
+    target.append(node("div", "empty-state compact", "კალათა ცარიელია. დაამატე პროდუქტები კატალოგიდან ან სთხოვე აგენტს კალათის შედგენა."));
+    renderSavedForLater(target);
     return;
+  }
+
+  const toolbar = node("div", "cart-selection-toolbar");
+  const selectAllLabel = node("label", "cart-select-all");
+  const selectAll = node("input"); selectAll.type = "checkbox";
+  selectAll.checked = draftItems.every((item) => selectedCartIds.has(item.canonical_id));
+  selectAll.indeterminate = selectedCartIds.size > 0 && selectedCartIds.size < draftItems.length;
+  selectAll.addEventListener("change", () => {
+    selectedCartIds = selectAll.checked ? new Set(draftItems.map((item) => item.canonical_id)) : new Set();
+    renderDraftBasket();
+  });
+  selectAllLabel.append(selectAll, node("span", "", "ყველას მონიშვნა"));
+  const selectedLabel = node("span", "cart-selected-count", `მონიშნულია ${selectedCartIds.size}`);
+  toolbar.append(selectAllLabel, selectedLabel);
+  const bulkActions = node("div", "cart-bulk-actions");
+  const saveSelected = node("button", "quiet-action-btn", "♡ მოგვიანებით");
+  saveSelected.disabled = selectedCartIds.size === 0;
+  saveSelected.addEventListener("click", moveSelectedToSaved);
+  const removeSelected = node("button", "remove-btn", "მონიშნულის წაშლა");
+  removeSelected.disabled = selectedCartIds.size === 0;
+  removeSelected.addEventListener("click", removeSelectedFromCart);
+  bulkActions.append(saveSelected, removeSelected);
+  toolbar.append(bulkActions);
+  target.append(toolbar);
+
+  const lineById = new Map((draftBasket?.items || []).map((line) => [line.canonical_id, line]));
+  if (selectedQuoteSignature === selectedCartSignature() && selectedBasketQuote) {
+    (selectedBasketQuote.items || []).forEach((line) => lineById.set(line.canonical_id, line));
   }
   const list = node("div", "cart-editor-list");
   draftItems.forEach((item) => {
-    const row = node("div", "cart-editor-row");
+    const quote = lineById.get(item.canonical_id);
+    const row = node("article", `cart-editor-row${selectedCartIds.has(item.canonical_id) ? " is-selected" : ""}`);
+    const choose = node("input", "cart-item-checkbox");
+    choose.type = "checkbox"; choose.checked = selectedCartIds.has(item.canonical_id);
+    choose.setAttribute("aria-label", `${item.name || productNames[item.canonical_id] || item.canonical_id} მონიშვნა`);
+    choose.addEventListener("change", () => {
+      if (choose.checked) selectedCartIds.add(item.canonical_id); else selectedCartIds.delete(item.canonical_id);
+      renderDraftBasket();
+    });
+    const visual = node("div", `cart-product-visual category-${quote?.category || "pantry"}`, categoryEmoji(quote?.category));
     const info = node("div", "cart-editor-info");
-    info.append(node("strong", "", item.name || productNames[item.canonical_id] || item.canonical_id));
-    info.append(node("small", "", item.store_id ? `სასურველი მაღაზია: ${item.store_id}` : "მაღაზია შეირჩევა ოპტიმიზაციისას"));
-    const controls = node("div", "cart-qty-controls");
-    const minus = node("button", "mini-btn", "−");
+    info.append(node("strong", "", item.name || quote?.name || productNames[item.canonical_id] || item.canonical_id));
+    info.append(node("small", "", quote ? `${quote.unit} · ${quote.store} · ${Number(quote.unit_price_gel).toFixed(2)} ₾ / ერთეული` : (item.store_id ? `სასურველი მაღაზია: ${item.store_id}` : "მაღაზია შეირჩევა ოპტიმიზაციისას")));
+    const productMeta = productCatalog.find((product) => product.canonical_id === item.canonical_id);
+    if (productMeta?.offers) {
+      const storeChoice = node("label", "cart-store-choice");
+      storeChoice.append(node("span", "", "მაღაზია"));
+      const storeSelect = node("select");
+      const automatic = node("option", "", "ავტომატური ოპტიმიზაცია"); automatic.value = ""; storeSelect.append(automatic);
+      Object.keys(productMeta.offers).forEach((storeId) => {
+        const option = node("option", "", `${productStores[storeId]?.name || storeId} · ${Number(productMeta.offers[storeId]).toFixed(2)} ₾`);
+        option.value = storeId; storeSelect.append(option);
+      });
+      storeSelect.value = item.store_id || "";
+      storeSelect.setAttribute("aria-label", `${item.name || productNames[item.canonical_id]} — სასურველი მაღაზია`);
+      storeSelect.addEventListener("change", () => changeCartStore(item.canonical_id, storeSelect.value || null));
+      storeChoice.append(storeSelect); info.append(storeChoice);
+    }
+    const linePrice = node("b", "cart-line-price", quote ? `${Number(quote.line_total_gel).toFixed(2)} ₾` : "ფასი განისაზღვრება");
+    const qty = node("div", "cart-qty-controls");
+    const minus = node("button", "mini-btn", "−"); minus.type = "button"; minus.setAttribute("aria-label", "რაოდენობის შემცირება");
     minus.addEventListener("click", () => changeCartQuantity(item.canonical_id, -1));
-    const qty = node("b", "", item.quantity);
-    const plus = node("button", "mini-btn", "+");
+    const quantity = node("b", "", item.quantity);
+    const plus = node("button", "mini-btn", "+"); plus.type = "button"; plus.setAttribute("aria-label", "რაოდენობის გაზრდა");
     plus.addEventListener("click", () => changeCartQuantity(item.canonical_id, 1));
-    const remove = node("button", "remove-btn", "წაშლა");
-    remove.addEventListener("click", () => removeFromCart(item.canonical_id));
-    controls.append(minus, qty, plus, remove);
-    row.append(info, controls); list.append(row);
+    qty.append(minus, quantity, plus);
+    const actions = node("div", "cart-item-actions");
+    const save = node("button", "quiet-action-btn", "♡ მოგვიანებით");
+    save.addEventListener("click", () => moveItemToSaved(item.canonical_id));
+    const remove = node("button", "remove-btn", "წაშლა"); remove.addEventListener("click", () => removeFromCart(item.canonical_id));
+    actions.append(save, remove);
+    row.append(choose, visual, info, linePrice, qty, actions);
+    list.append(row);
   });
   target.append(list);
-  if (draftBasket) {
-    const summary = node("div", "wallet-checkout-note");
-    summary.textContent = `სატესტო შეფასება: პროდუქტები ${Number(draftBasket.subtotal_gel || 0).toFixed(2)} ₾ · მიწოდება ${Number(draftBasket.delivery_fee_gel || 0).toFixed(2)} ₾ · ჯამი ${Number(draftBasket.total_gel || 0).toFixed(2)} ₾. საბოლოო ფასი Checkout-ზე ხელახლა მოწმდება.`;
-    target.append(summary);
+
+  const summaryData = selectedBasketSummary();
+  const summary = node("div", "cart-order-summary");
+  const summaryTitle = node("div", "cart-summary-title");
+  summaryTitle.append(node("strong", "", "შეკვეთის შეჯამება"), node("span", "", `${summaryData.items.length} მონიშნული პროდუქტი`));
+  summary.append(summaryTitle);
+  const productTotal = node("div", "cart-summary-line"); productTotal.append(node("span", "", "პროდუქტები"), node("b", "", `${summaryData.subtotal.toFixed(2)} ₾`));
+  const deliveryTotal = node("div", "cart-summary-line"); deliveryTotal.append(node("span", "", "მიწოდება"), node("b", "", `${summaryData.delivery.toFixed(2)} ₾`));
+  const grand = node("div", "cart-summary-grand"); grand.append(node("span", "", "მონიშნულის ჯამი"), node("strong", "", `${summaryData.total.toFixed(2)} ₾`));
+  summary.append(productTotal, deliveryTotal, grand);
+  if (draftBasket?.single_store_options?.length && summaryData.items.length === draftItems.length) {
+    const single = draftBasket.single_store_options[0];
+    summary.append(node("div", "cart-savings-tip", `ერთ მაღაზიაში საუკეთესო ვარიანტი: ${single.store} · ${Number(single.total_gel).toFixed(2)} ₾ მიწოდების ჩათვლით.`));
   }
+  target.append(summary);
+  const quoteNotice = node("div", "microcopy", summaryData.exact ? "მონიშნული კალათა ახლიდან ოპტიმიზებულია მაღაზიებისა და მიწოდების მიხედვით." : (selectedCartIds.size ? "მონიშნული კალათის ფასები ზუსტად გადაითვლება სერვერზე…" : "მონიშნე პროდუქტები Checkout-ის შესადგენად."));
+  quoteNotice.id = "cartQuoteNotice";
+  target.append(quoteNotice);
   const actions = node("div", "cart-editor-actions");
-  const checkout = node("button", "primary-btn", "კალათის ოპტიმიზაცია და Checkout →");
-  checkout.addEventListener("click", () => startCheckout(draftItems));
-  const clear = node("button", "danger-btn", "კალათის გაუქმება");
-  clear.addEventListener("click", clearDraftCart);
+  const currentSelectionSignature = selectedCartSignature();
+  const quoteReady = selectedQuoteSignature === currentSelectionSignature && !!selectedBasketQuote;
+  const quoteFailed = selectedQuoteFailedSignature === currentSelectionSignature;
+  const checkout = node("button", "primary-btn", selectedQuotePending === currentSelectionSignature ? "მონიშნული კალათა ითვლება…" : `მონიშნულის Checkout · ${summaryData.total.toFixed(2)} ₾ →`);
+  checkout.disabled = summaryData.items.length === 0 || (!quoteReady && !quoteFailed);
+  checkout.addEventListener("click", () => startCheckout(summaryData.items));
+  const clear = node("button", "danger-btn", "მთელი კალათის გაუქმება"); clear.addEventListener("click", clearDraftCart);
   actions.append(checkout, clear); target.append(actions);
-  target.append(node("div", "microcopy", "კალათის ცვლილება აუქმებს მანამდე მომზადებულ, მაგრამ ჯერ გადაუხდელ Checkout-ის თანხმობას."));
+  target.append(node("div", "microcopy", "Checkout-ში გადავა მხოლოდ მონიშნული პროდუქტები. კალათის ცვლილება ძველ თანხმობას აუქმებს."));
+  renderSavedForLater(target);
+  if (selectedCartIds.size && selectedQuoteSignature !== selectedCartSignature() && selectedQuotePending !== selectedCartSignature()) refreshSelectedBasketQuote();
+}
+
+async function removeSelectedFromCart() {
+  const removed = new Set(selectedCartIds);
+  if (!removed.size) return;
+  draftItems = draftItems.filter((item) => !removed.has(item.canonical_id));
+  selectedCartIds.clear();
+  try { await saveCart(); toast(`წაიშალა ${removed.size} პროდუქტი.`); }
+  catch (error) { toast(error.message, true); }
+}
+
+async function moveSelectedToSaved() {
+  const ids = [...selectedCartIds];
+  if (!ids.length) return;
+  ids.forEach((id) => savedForLaterIds.add(id)); persistSavedIds();
+  await removeSelectedFromCart();
+  renderProductCatalog();
+  toast(`${ids.length} პროდუქტი შენახულია მოგვიანებით საყიდლად.`);
+}
+
+async function moveItemToSaved(canonicalId) {
+  savedForLaterIds.add(canonicalId); persistSavedIds();
+  await removeFromCart(canonicalId);
+  renderDraftBasket(); renderProductCatalog();
+  toast("პროდუქტი შენახულია მოგვიანებით საყიდლად.");
 }
 
 async function saveCart() {
@@ -246,7 +483,12 @@ async function saveCart() {
     const result = await api("/api/cart", { method: "PUT", body: JSON.stringify({ items: draftItems.map((item) => ({ canonical_id: item.canonical_id, quantity: Number(item.quantity), ...(item.store_id ? { store_id: item.store_id } : {}) })) }) });
     draftItems = result.items || [];
     draftBasket = result.basket || null;
+    selectedCartIds = new Set([...selectedCartIds].filter((id) => draftItems.some((item) => item.canonical_id === id)));
+    selectedBasketQuote = selectedCartIds.size === draftItems.length ? draftBasket : null;
+    selectedQuoteSignature = selectedCartIds.size === draftItems.length ? selectedCartSignature() : "";
+    selectedQuotePending = ""; selectedQuoteFailedSignature = "";
     renderDraftBasket();
+    if (productCatalog.length) renderProductCatalog();
     if (currentCheckout && ["pending_user_approval", "approved_by_user"].includes(currentCheckout.status)) {
       currentCheckout = null;
       renderCheckoutEmpty("კალათა შეიცვალა — საჭიროა ახალი Checkout-ის მომზადება.");
@@ -264,12 +506,27 @@ async function saveCart() {
   }
 }
 
-async function addToCart(canonicalId, quantity = 1, label = "პროდუქტი") {
+async function addToCart(canonicalId, quantity = 1, label = "პროდუქტი", storeId = null) {
   const existing = draftItems.find((x) => x.canonical_id === canonicalId);
-  if (existing) existing.quantity = Math.min(30, existing.quantity + quantity);
-  else draftItems.push({ canonical_id: canonicalId, quantity });
+  if (existing) {
+    existing.quantity = Math.min(30, existing.quantity + quantity);
+    if (storeId) existing.store_id = storeId;
+  } else draftItems.push({ canonical_id: canonicalId, quantity, ...(storeId ? { store_id: storeId } : {}) });
+  selectedCartIds.add(canonicalId);
+  savedForLaterIds.delete(canonicalId); persistSavedIds();
   try { await saveCart(); toast(`${label} დაემატა კალათას`); }
   catch (error) { toast(error.message, true); }
+}
+
+async function changeCartStore(canonicalId, storeId) {
+  const item = draftItems.find((x) => x.canonical_id === canonicalId);
+  if (!item) return;
+  if (storeId) item.store_id = storeId;
+  else delete item.store_id;
+  try {
+    await saveCart();
+    toast(storeId ? "სასურველი მაღაზია განახლდა." : "მაღაზიის არჩევა ავტომატურ ოპტიმიზაციას გადაეცა.");
+  } catch (error) { toast(error.message, true); }
 }
 
 async function changeCartQuantity(canonicalId, delta) {
@@ -291,8 +548,8 @@ async function clearDraftCart() {
   if (!window.confirm("ნამდვილად გააუქმო მთელი სატესტო კალათა?")) return;
   try {
     await api("/api/cart", { method: "DELETE" });
-    draftItems = []; currentCheckout = null;
-    renderDraftBasket(); renderCheckoutEmpty("კალათა გაუქმებულია.");
+    draftItems = []; selectedCartIds.clear(); selectedBasketQuote = null; selectedQuoteSignature = selectedCartSignature(); selectedQuotePending = ""; selectedQuoteFailedSignature = ""; currentCheckout = null;
+    renderDraftBasket(); if (productCatalog.length) renderProductCatalog(); renderCheckoutEmpty("კალათა გაუქმებულია.");
     toast("კალათა გაუქმებულია.");
   } catch (error) { toast(error.message, true); }
 }
@@ -424,9 +681,16 @@ async function payCheckout() {
       box.append(link);
     }
     $("checkoutContent").replaceChildren(box);
-    draftItems = [];
-    await api("/api/cart", { method: "DELETE" });
+    // The backend removes only the purchased lines after a confirmed Mock success.
+    // Keep any unselected cart items visible after partial checkout.
+    draftItems = result.cart_items || [];
+    draftBasket = result.cart_basket || null;
+    selectedCartIds = new Set([...selectedCartIds].filter((id) => draftItems.some((item) => item.canonical_id === id)));
+    selectedBasketQuote = selectedCartIds.size === draftItems.length ? draftBasket : null;
+    selectedQuoteSignature = selectedCartIds.size === draftItems.length ? selectedCartSignature() : "";
+    currentCheckout = null;
     renderDraftBasket();
+    if (productCatalog.length) renderProductCatalog();
     await Promise.all([loadOrders(), loadWallet()]);
     toast("Sandbox პროცესი დასრულდა.");
   } catch (error) { toast(error.message, true); }
@@ -571,6 +835,109 @@ const retailerStatusLabel = (status) => ({
   partner_api_key_required: "პარტნიორის API Key საჭიროა",
 })[status] || "ინტეგრაციის სტატუსი დასაზუსტებელია";
 
+function formatCategory(category) {
+  return ({ produce: "ხილი და ბოსტნეული", dairy: "რძის ნაწარმი", meat: "ხორცი", grains: "ბურღულეული", bakery: "საცხობი", legumes: "პარკოსნები", frozen: "გაყინული", pantry: "სხვა საკვები" })[category] || "საკვები";
+}
+
+function renderProductCatalog() {
+  const target = $("productCatalogGrid");
+  if (!target) return;
+  const query = ($("productCatalogSearch")?.value || "").trim().toLocaleLowerCase("ka");
+  const category = $("productCategoryFilter")?.value || "";
+  const sort = $("productSort")?.value || "recommended";
+  const inCart = new Set(draftItems.map((item) => item.canonical_id));
+  const lowest = (product) => Math.min(...Object.values(product.offers || {}).map(Number));
+  let filtered = productCatalog.filter((product) => {
+    const searchable = `${product.name} ${(product.aliases || []).join(" ")} ${product.canonical_id}`.toLocaleLowerCase("ka");
+    return (!query || searchable.includes(query)) && (!category || product.category === category) && (!showWishlistOnly || savedForLaterIds.has(product.canonical_id));
+  });
+  if (sort === "price_asc") filtered.sort((a, b) => lowest(a) - lowest(b));
+  else if (sort === "price_desc") filtered.sort((a, b) => lowest(b) - lowest(a));
+  else if (sort === "name") filtered.sort((a, b) => a.name.localeCompare(b.name, "ka"));
+  else filtered.sort((a, b) => Number(inCart.has(b.canonical_id)) - Number(inCart.has(a.canonical_id)) || a.name.localeCompare(b.name, "ka"));
+
+  target.replaceChildren();
+  $("productCatalogResults").textContent = `${filtered.length} პროდუქტი ნაჩვენებია${showWishlistOnly ? " · რჩეულები" : ""}`;
+  $("catalogProductCount").textContent = String(productCatalog.length);
+  $("wishlistCount").textContent = String(savedForLaterIds.size);
+  if (!filtered.length) {
+    target.append(node("div", "empty-state compact", showWishlistOnly ? "რჩეულებში ჯერ არაფერი გაქვს. მონიშნე ♡ პროდუქტის ბარათზე." : "ამ ფილტრებით პროდუქტი ვერ მოიძებნა. შეცვალე საძიებო სიტყვა ან კატეგორია."));
+    return;
+  }
+
+  filtered.forEach((product) => {
+    const offers = Object.entries(product.offers || {}).map(([storeId, price]) => ({ storeId, price: Number(price), store: productStores[storeId]?.name || storeId, delivery: Number(productStores[storeId]?.delivery_fee || 0) })).sort((a, b) => a.price - b.price);
+    const best = offers[0];
+    const card = node("article", "catalog-product-card");
+    const visual = node("div", `catalog-product-visual category-${product.category}`);
+    const visualTop = node("div", "catalog-product-visual-top");
+    visualTop.append(node("span", "catalog-category-pill", formatCategory(product.category)));
+    const favorite = node("button", `favorite-btn${savedForLaterIds.has(product.canonical_id) ? " is-favorite" : ""}`, savedForLaterIds.has(product.canonical_id) ? "♥" : "♡");
+    favorite.type = "button"; favorite.setAttribute("aria-label", "რჩეულებში დამატება"); favorite.setAttribute("aria-pressed", savedForLaterIds.has(product.canonical_id) ? "true" : "false");
+    favorite.addEventListener("click", () => {
+      if (savedForLaterIds.has(product.canonical_id)) savedForLaterIds.delete(product.canonical_id); else savedForLaterIds.add(product.canonical_id);
+      persistSavedIds(); renderProductCatalog(); renderDraftBasket();
+    });
+    visualTop.append(favorite);
+    visual.append(visualTop, node("span", "catalog-product-emoji", categoryEmoji(product.category)));
+    const info = node("div", "catalog-product-info");
+    info.append(node("h3", "", product.name), node("p", "", product.unit));
+    const price = node("div", "catalog-product-price");
+    price.append(node("span", "", "საუკეთესო შეთავაზება"), node("strong", "", best ? `${best.price.toFixed(2)} ₾` : "—"));
+    info.append(price, node("div", "catalog-product-best-store", best ? `${best.store} · ${offers.length} შეთავაზება` : "შეთავაზება მიუწვდომელია"));
+    const details = node("details", "catalog-offers-details");
+    details.append(node("summary", "", "შეადარე ყველა მაღაზია"));
+    offers.forEach((offer, index) => {
+      const line = node("div", `catalog-offer-line${index === 0 ? " is-best" : ""}`);
+      line.append(node("span", "", offer.store), node("b", "", `${offer.price.toFixed(2)} ₾`));
+      const chooseOffer = node("button", "offer-add-btn", "ამ მაღაზიიდან +");
+      chooseOffer.type = "button";
+      chooseOffer.addEventListener("click", () => addToCart(product.canonical_id, 1, product.name, offer.storeId));
+      line.append(chooseOffer);
+      details.append(line);
+    });
+    const actions = node("div", "catalog-product-actions");
+    if (inCart.has(product.canonical_id)) {
+      const inCartBtn = node("button", "in-cart-btn", "✓ კალათაშია"); inCartBtn.type = "button";
+      inCartBtn.addEventListener("click", () => { activateView("homeView"); $("cartPanel").scrollIntoView({ behavior: "smooth" }); });
+      actions.append(inCartBtn);
+    } else {
+      const add = node("button", "primary-btn", "კალათაში დამატება +"); add.type = "button";
+      add.addEventListener("click", () => addToCart(product.canonical_id, 1, product.name));
+      actions.append(add);
+    }
+    card.append(visual, info, details, actions); target.append(card);
+  });
+}
+
+async function loadProductCatalog() {
+  const target = $("productCatalogGrid");
+  try {
+    if (!productCatalog.length) {
+      target?.replaceChildren(node("div", "empty-state compact", "კატალოგი იტვირთება..."));
+      const result = await api("/api/demo/catalog");
+      productCatalog = result.products || [];
+      productStores = result.stores || {};
+      productNames = Object.fromEntries(productCatalog.map((item) => [item.canonical_id, item.name]));
+      $("productCatalogMeta").textContent = result.notice || "DEMO ფასები";
+    }
+    renderProductCatalog();
+    if (draftItems.length) renderDraftBasket();
+  } catch (error) {
+    target?.replaceChildren(node("div", "warning-note", `პროდუქტების კატალოგის ჩატვირთვა ვერ მოხერხდა: ${error.message}`));
+  }
+}
+
+function activateCatalogPane(paneId) {
+  ["productsPane", "retailersPane"].forEach((id) => { const pane = $(id); if (pane) pane.hidden = id !== paneId; });
+  document.querySelectorAll("[data-catalog-pane]").forEach((button) => {
+    const active = button.dataset.catalogPane === paneId;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-selected", active ? "true" : "false");
+  });
+  if (paneId === "productsPane") loadProductCatalog(); else loadRetailers();
+}
+
 async function loadRetailers() {
   const params = new URLSearchParams();
   const search = $("retailerSearch")?.value.trim();
@@ -586,6 +953,7 @@ async function loadRetailers() {
     const retailerCount = Number(overview.retailer_leads || data.retailers?.length || 0);
     if ($("navRetailerCount")) $("navRetailerCount").textContent = retailerCount;
     if ($("catalogHeroCount")) $("catalogHeroCount").textContent = retailerCount;
+    if ($("catalogStoreCount")) $("catalogStoreCount").textContent = String(retailerCount);
     const metrics = $("retailerMetrics");
     metrics.replaceChildren();
     [
@@ -647,7 +1015,7 @@ function activateView(viewId, options = {}) {
       else button.removeAttribute("aria-current");
     }
   });
-  if (viewId === "shopsView") loadRetailers();
+  if (viewId === "shopsView") activateCatalogPane("productsPane");
   if (!options.keepScroll) window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 
@@ -712,6 +1080,10 @@ async function bootstrap() {
   }
   draftItems = data.cart || [];
   draftBasket = data.cart_basket || null;
+  selectedCartIds = new Set(draftItems.map((item) => item.canonical_id));
+  selectedBasketQuote = draftBasket;
+  selectedQuoteSignature = selectedCartSignature();
+  selectedQuoteFailedSignature = "";
   renderDraftBasket();
   await Promise.all([loadOrders(), loadRetailers(), loadWallet()]);
 }
@@ -764,7 +1136,13 @@ $("chatForm").addEventListener("submit", async (event) => {
     setBusy(true);
     const result = await api("/api/chat", { method: "POST", body: JSON.stringify({ message }) });
     addMessage("assistant", result.answer);
-    if (Array.isArray(result.cart_items)) { draftItems = result.cart_items; draftBasket = result.cart_basket || null; renderDraftBasket(); }
+    if (Array.isArray(result.cart_items)) {
+      const previousIds = new Set(draftItems.map((item) => item.canonical_id));
+      draftItems = result.cart_items; draftBasket = result.cart_basket || null;
+      draftItems.forEach((item) => { if (!previousIds.has(item.canonical_id)) selectedCartIds.add(item.canonical_id); });
+      selectedBasketQuote = null; selectedQuoteSignature = ""; selectedQuoteFailedSignature = "";
+      renderDraftBasket();
+    }
     renderArtifacts(result.artifacts || []);
   } catch (error) { addMessage("assistant", `შეცდომა: ${error.message}`); toast(error.message, true); }
   finally { setBusy(false); }
@@ -779,6 +1157,19 @@ $("ordersReload").addEventListener("click", () => {
   window.setTimeout(() => $("ordersPanel").scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }), 120);
 });
 $("retailerReload").addEventListener("click", loadRetailers);
+$("productCatalogSearch").addEventListener("input", renderProductCatalog);
+$("productCategoryFilter").addEventListener("change", renderProductCatalog);
+$("productSort").addEventListener("change", renderProductCatalog);
+$("clearProductFilters").addEventListener("click", () => {
+  $("productCatalogSearch").value = ""; $("productCategoryFilter").value = ""; $("productSort").value = "recommended";
+  showWishlistOnly = false; $("showWishlistOnly").classList.remove("is-active"); $("showWishlistOnly").setAttribute("aria-pressed", "false"); renderProductCatalog();
+});
+$("showWishlistOnly").addEventListener("click", () => {
+  showWishlistOnly = !showWishlistOnly; $("showWishlistOnly").classList.toggle("is-active", showWishlistOnly);
+  $("showWishlistOnly").setAttribute("aria-pressed", showWishlistOnly ? "true" : "false"); renderProductCatalog();
+});
+document.querySelectorAll("[data-catalog-pane]").forEach((button) => button.addEventListener("click", () => activateCatalogPane(button.dataset.catalogPane)));
+$("headerCartButton").addEventListener("click", () => { activateView("homeView"); $("cartPanel").scrollIntoView({ behavior: "smooth", block: "start" }); });
 let retailerSearchTimer = null;
 $("retailerSearch").addEventListener("input", () => {
   clearTimeout(retailerSearchTimer);
