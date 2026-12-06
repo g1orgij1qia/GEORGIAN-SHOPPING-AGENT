@@ -145,3 +145,17 @@ The offer resolver must reject untrusted HTML/instructions and keep source fresh
 - **ACP / UCP:** future connector/session adapter directions, not active wire protocol integrations.
 
 See `../README.md` for setup, full real-vs-mock status and API endpoints.
+
+
+### Selected-cart quote and partial checkout (0.8.1)
+
+The browser lets a customer select individual cart lines or select all. Selection is not trusted for price calculation: the UI posts only the selected SKU IDs and quantities to `POST /api/cart/quote`. The backend re-runs `optimize_basket` against the server-side demo catalogue and includes delivery fees only for the stores used by that selected subset. The quote endpoint is read-only and does not create a checkout mandate.
+
+When the customer starts checkout, the selected lines are submitted again to `/api/checkout/preview`, which recomputes prices and applies the independent policy engine. After confirmed Mock payment success, the backend removes only the purchased canonical product IDs from the persistent draft cart. Items that were not selected remain. If payment is pending/unknown or fails, the cart is not pruned.
+
+The catalogue has client-side search, category filters, sort order, per-product store-offer comparison, and a browser-local wishlist/save-for-later list. Wishlist state is stored in `localStorage` and is not an authenticated cloud account feature.
+
+
+### Retailer preferences per cart line (0.8.1)
+
+Each cart line may optionally carry `store_id`. The basket optimizer respects a pinned retailer only when the product is actually present in that retailer's offer map. `/api/cart/quote` receives the selected subset including any store preferences; the returned total includes delivery fees only for stores needed by that subset.
